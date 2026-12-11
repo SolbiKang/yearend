@@ -63,6 +63,10 @@
   .logo{display:block;height:22px;margin:14px auto 0}
   .logo[hidden]{display:none}
 
+  /* 자동 저장 표시 */
+  .saved{display:flex;justify-content:center;align-items:center;gap:8px;margin:10px 0 0;font-size:12px;color:var(--rule)}
+  .saved button{border:none;background:none;padding:0;font-size:12px;color:var(--rule);text-decoration:underline;opacity:.8}
+
   .pool{margin-top:20px;scroll-margin-top:16px}
   .pool-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 10px}
   .pool-head b{font-size:15px;font-weight:600}
@@ -103,6 +107,8 @@
     <div class="grid" id="grid"></div>
     <img class="logo" id="logo" src="logo.png" alt="">
   </div>
+
+  <div class="saved"><span id="savedMsg">불러오는 중…</span><button id="reset">처음부터 다시</button></div>
 
   <div class="pool" id="pool">
     <div class="pool-head"><b>질문 4개 고르기</b><span id="count">0 / 4</span></div>
@@ -166,21 +172,112 @@ const POOL = [
 ];
 const CHOOSABLE = 4;
 
+const $ = id => document.getElementById(id);
 const blank = () => ({ type:null, img:null, src:"", text:"", editing:false });
 const state = [
   ...FIXED.map(q => ({ q, fixed:true, ...blank() })),
   ...Array.from({length:CHOOSABLE}, () => ({ q:"", fixed:false, ...blank() }))
 ];
-const grid = document.getElementById("grid");
-const chipsEl = document.getElementById("chips");
-const poolEl = document.getElementById("pool");
-const file = document.getElementById("file");
+const grid = $("grid");
+const chipsEl = $("chips");
+const poolEl = $("pool");
+const file = $("file");
 let target = -1;
 
 // 날짜 기본값: 오늘
 const t = new Date();
-document.getElementById("date").value =
+$("date").value =
   `${t.getFullYear()}.${String(t.getMonth()+1).padStart(2,"0")}.${String(t.getDate()).padStart(2,"0")}`;
+
+/* ---------- 중간 저장 (이 폰의 브라우저에 자동 저장) ---------- */
+const DRAFT_KEY = "draft";
+const savedMsg = $("savedMsg");
+let dbp = null, restored = false, saveTimer = null;
+
+function db(){
+  if (!dbp) dbp = new Promise((res, rej) => {
+    const r = indexedDB.open("yearend", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+async function kv(mode, fn){
+  const d = await db();
+  return new Promise((res, rej) => {
+    const tx = d.transaction("kv", mode);
+    const req = fn(tx.objectStore("kv"));
+    tx.oncomplete = () => res(req && req.result);
+    tx.onerror = () => rej(tx.error);
+  });
+}
+function scheduleSave(){
+  if (!restored) return;
+  clearTimeout(saveTimer);
+  savedMsg.textContent = "저장 중…";
+  saveTimer = setTimeout(saveDraft, 400);
+}
+async function saveDraft(){
+  const draft = {
+    title: $("title").value, name: $("name").value, date: $("date").value,
+    cells: state.map(c => ({ q:c.q, type:c.type, src:c.src, text:c.text }))
+  };
+  try {
+    await kv("readwrite", s => s.put(draft, DRAFT_KEY));
+    savedMsg.textContent = "✓ 자동 저장됨 · 이 폰에만 저장돼요";
+  } catch(e) {
+    savedMsg.textContent = "이 브라우저에서는 자동 저장이 안 돼요";
+  }
+}
+function srcToCanvas(src){
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = im.naturalWidth; c.height = im.naturalHeight;
+      c.getContext("2d").drawImage(im, 0, 0); res(c);
+    };
+    im.onerror = rej; im.src = src;
+  });
+}
+async function restoreDraft(){
+  let note = "쓰는 내용은 이 폰에 자동 저장돼요";
+  try {
+    const d = await kv("readonly", s => s.get(DRAFT_KEY));
+    if (d) {
+      ["title","name","date"].forEach(k => { if (typeof d[k] === "string") $(k).value = d[k]; });
+      const used = new Set();
+      const cells = d.cells || [];
+      for (let i = 0; i < state.length && i < cells.length; i++) {
+        const c = state[i], s = cells[i];
+        if (!c.fixed) {
+          if (!s.q || !POOL.includes(s.q) || used.has(s.q)) continue;
+          c.q = s.q; used.add(s.q);
+        }
+        if (s.type === "img" && s.src) {
+          try { c.img = await srcToCanvas(s.src); c.type = "img"; c.src = s.src; } catch(e){}
+        } else if (s.type === "text" && s.text && s.text.trim()) {
+          c.type = "text"; c.text = s.text; c.editing = false;
+        }
+      }
+      note = "✓ 이전에 쓰던 내용을 불러왔어요";
+    }
+  } catch(e) {
+    note = "이 브라우저에서는 자동 저장이 안 돼요";
+  }
+  restored = true;
+  render();
+  clearTimeout(saveTimer);
+  savedMsg.textContent = note;
+}
+["title","name","date"].forEach(id => $(id).addEventListener("input", scheduleSave));
+
+$("reset").onclick = async () => {
+  if (!confirm("지금까지 쓴 내용을 모두 지우고 처음부터 다시 할까요?")) return;
+  try { await kv("readwrite", s => s.delete(DRAFT_KEY)); } catch(e){}
+  location.reload();
+};
 
 /* ---------- 제출 설정 ---------- */
 const sb = (window.supabase && typeof SUPABASE_URL !== "undefined" && !SUPABASE_URL.includes("xxxx"))
@@ -197,7 +294,7 @@ try {
 
 /* ---------- 로고: logo.png를 불러와 흰 여백 자동 제거 ---------- */
 let logo = null;
-const logoEl = document.getElementById("logo");
+const logoEl = $("logo");
 function trimImage(im){
   const c = document.createElement("canvas");
   c.width = im.naturalWidth; c.height = im.naturalHeight;
@@ -242,7 +339,7 @@ function toggle(q){
 function renderChips(){
   const chosen = new Set(state.filter(s => !s.fixed && s.q).map(s => s.q));
   const full = chosen.size >= CHOOSABLE;
-  document.getElementById("count").textContent = `${chosen.size} / ${CHOOSABLE}`;
+  $("count").textContent = `${chosen.size} / ${CHOOSABLE}`;
   chipsEl.innerHTML = "";
   POOL.forEach(q => {
     const b = document.createElement("button");
@@ -298,7 +395,7 @@ function render(focusIdx){
       const ta = document.createElement("textarea");
       ta.rows = 1; ta.value = c.text; ta.placeholder = "여기에 쓰기";
       const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
-      ta.oninput = e => { c.text = e.target.value; fit(); };
+      ta.oninput = e => { c.text = e.target.value; fit(); scheduleSave(); };
       const ok = document.createElement("button");
       ok.className = "ok"; ok.textContent = "확정";
       ok.onclick = () => { confirmText(c); render(); };
@@ -325,6 +422,7 @@ function render(focusIdx){
     cell.append(header(c), body); grid.append(cell);
   });
   renderChips();
+  scheduleSave();
 }
 
 function loadImage(f){
@@ -411,7 +509,7 @@ function makeImage(){
   g.fillStyle=C.paper; g.fillRect(0,0,W,H);
   g.textBaseline="middle";
 
-  const title = document.getElementById("title").value;
+  const title = $("title").value;
   g.fillStyle=C.ink; g.textAlign="left";
   fitFont(g, title, 500, 56, 30, 520);
   g.fillText(title, P, 110);
@@ -421,7 +519,7 @@ function makeImage(){
     g.fillStyle=C.rule; g.fillRect(fx, fy, fw, 2.5);
     g.fillStyle=C.ink; g.textAlign="left";
     g.font=`400 19px ${FONT}`; g.fillText(label, fx, fy-16);
-    const v = document.getElementById(id).value.trim();
+    const v = $(id).value.trim();
     if (v) { fitFont(g, v, 500, 26, 14, fw-50); g.fillText(v, fx+44, fy-17); }
   });
 
@@ -463,8 +561,8 @@ function makeImage(){
 
 /* ---------- 저장 / 제출 ---------- */
 let blob = null;
-const submitBtn = document.getElementById("submit");
-const msg = document.getElementById("msg");
+const submitBtn = $("submit");
+const msg = $("msg");
 
 function resetSubmitUI(){
   submitBtn.style.display = sb ? "block" : "none";
@@ -475,7 +573,7 @@ function resetSubmitUI(){
     : "이미지를 길게 눌러도 저장할 수 있어요";
 }
 
-document.getElementById("save").onclick = async () => {
+$("save").onclick = async () => {
   state.forEach(s => { if (s.type === "text" && s.editing) confirmText(s); });
   render();
 
@@ -492,14 +590,14 @@ document.getElementById("save").onclick = async () => {
     makeImage().toBlob(b => {
       blob = b;
       const url = URL.createObjectURL(b);
-      document.getElementById("out").src = url;
-      document.getElementById("dl").href = url;
+      $("out").src = url;
+      $("dl").href = url;
       const f = new File([b], "나의-2026년.png", {type:"image/png"});
       const canShare = navigator.canShare && navigator.canShare({files:[f]});
-      document.getElementById("share").style.display = canShare ? "block" : "none";
-      document.getElementById("dl").style.display    = canShare ? "none"  : "block";
+      $("share").style.display = canShare ? "block" : "none";
+      $("dl").style.display    = canShare ? "none"  : "block";
       resetSubmitUI();
-      document.getElementById("ov").style.display = "flex";
+      $("ov").style.display = "flex";
     }, "image/png");
   } catch(e) {
     alert("이미지를 만들지 못했어요. GitHub Pages 링크로 열었는지 확인해 주세요.");
@@ -523,12 +621,13 @@ submitBtn.onclick = async () => {
   msg.textContent = "제출됐어요! 고칠 게 있으면 수정 후 다시 제출하면 돼요";
 };
 
-document.getElementById("share").onclick = async () => {
+$("share").onclick = async () => {
   try { await navigator.share({ files:[new File([blob],"나의-2026년.png",{type:"image/png"})] }); } catch(e){}
 };
-document.getElementById("close").onclick = () => document.getElementById("ov").style.display = "none";
+$("close").onclick = () => $("ov").style.display = "none";
 
 render();
+restoreDraft();
 </script>
 </body>
 </html>
