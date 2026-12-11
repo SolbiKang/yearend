@@ -6,21 +6,24 @@
 <title>나의 2026년</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
-  /* ===== 색상: 여기 값만 바꾸면 화면과 저장 이미지에 같이 반영돼요 ===== */
+  /* ===== 탐색과발견 브랜드 컬러 (WG + G 계열) ===== */
   :root{
-    --bg:#ECECEC;      /* 바깥 배경 */
-    --paper:#FFFFFF;   /* 종이 */
-    --ink:#2F3416;     /* 제목·글자 */
-    --rule:#4B5320;    /* 이름·날짜 밑줄, 선택된 칩 테두리 */
-    --line:#C3CB5E;    /* 칸 테두리 */
-    --head:#F1F4DA;    /* 질문 칸 배경, 선택된 칩 배경 */
+    --bg:#EFEEED;          /* WG20  바깥 배경 */
+    --paper:#FDFCFB;       /* WG10  종이 */
+    --ink:#3A3D0F;         /* G90   제목·글자·버튼 */
+    --rule:#73791F;        /* G80   이름·날짜 밑줄, 선택된 칩 테두리 */
+    --line:#C0CA33;        /* G50   칸 테두리 */
+    --head:#F2F4D6;        /* G10   질문 칸 배경, 선택된 칩 배경 */
+    --chip-line:#DFDCDB;   /* WG30  선택 안 된 칩 테두리 */
+    --x-bg:rgba(49,48,51,.6);       /* WG90 60%  사진 지우기 버튼 */
+    --bar-bg:rgba(239,238,237,.95); /* WG20 95%  하단 버튼 바 */
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{margin:0;background:var(--bg);color:var(--ink);
     font-family:Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif}
   input,textarea,button{font-family:inherit;color:var(--ink)}
   .wrap{max-width:560px;margin:0 auto;padding:16px 12px 110px}
-  .sheet{background:var(--paper);padding:22px 14px 18px;box-shadow:0 1px 6px rgba(0,0,0,.08)}
+  .sheet{background:var(--paper);padding:22px 14px 18px;box-shadow:0 1px 6px rgba(49,48,51,.08)}
 
   .head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 16px;margin-bottom:14px}
   .title{flex:1 1 160px;min-width:0;border:none;background:none;font-size:24px;font-weight:500;padding:0;letter-spacing:-.01em}
@@ -37,15 +40,24 @@
   .q span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .q.empty span{opacity:.5}
 
-  .body{position:relative;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center}
+  .body{position:relative;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .body.editing{padding-bottom:34px}
   .hint{font-size:11px;opacity:.5;text-align:center;padding:0 10px;word-break:keep-all;line-height:1.4}
   .pick{display:flex;flex-direction:column;gap:6px}
   .pick button{border:1.5px solid var(--line);background:var(--head);border-radius:8px;font-size:12px;font-weight:500;padding:6px 10px}
   .body img{width:100%;height:100%;object-fit:cover;display:block}
-  .body textarea{width:100%;height:100%;border:none;resize:none;font-size:16px;font-weight:500;
-    padding:6px;text-align:center;outline:none;background:none}
+
+  /* 글 쓰기 / 확정된 글 */
+  .body textarea, .txt{width:100%;max-height:100%;padding:6px 8px;
+    font-size:14px;font-weight:500;line-height:1.4;text-align:center;word-break:keep-all}
+  .body textarea{border:none;resize:none;outline:none;background:none;overflow:auto;display:block}
+  .txt{white-space:pre-wrap;overflow:hidden}
+  .ok{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);
+    border:none;border-radius:999px;background:var(--ink);color:var(--paper);
+    font-size:12px;font-weight:600;padding:5px 14px}
+
   .x{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:none;
-    background:rgba(47,52,22,.6);color:#fff;font-size:14px;line-height:24px;padding:0}
+    background:var(--x-bg);color:#fff;font-size:14px;line-height:24px;padding:0}
 
   .logo{display:block;height:22px;margin:14px auto 0}
   .logo[hidden]{display:none}
@@ -56,7 +68,7 @@
   .pool-head b{font-size:15px;font-weight:600}
   .pool-head span{font-size:13px;opacity:.6}
   .chips{display:flex;flex-wrap:wrap;gap:8px}
-  .chip{border:1.5px solid #CFCFCF;background:var(--paper);border-radius:999px;
+  .chip{border:1.5px solid var(--chip-line);background:var(--paper);border-radius:999px;
     padding:8px 13px;font-size:14px;font-weight:500;line-height:1.25;word-break:keep-all;
     transition:background .15s,border-color .15s,opacity .15s}
   .chip.on{background:var(--head);border-color:var(--rule)}
@@ -64,15 +76,15 @@
   .chip:disabled{opacity:.35}
 
   .bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;
-    padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(236,236,236,.95)}
-  .btn{width:100%;max-width:536px;border:none;border-radius:12px;background:var(--ink);color:#fff;
+    padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--bar-bg)}
+  .btn{width:100%;max-width:536px;border:none;border-radius:12px;background:var(--ink);color:var(--paper);
     font-size:16px;font-weight:600;padding:14px;text-align:center;text-decoration:none;display:block}
   #ov{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;flex-direction:column;
     align-items:center;justify-content:center;gap:12px;padding:20px;z-index:10}
   #ov img{max-width:100%;max-height:66vh;border-radius:6px}
   #ov p{color:#ddd;font-size:13px;margin:0}
   #ov .row{width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px}
-  #ov .btn.light{background:#fff;color:var(--ink)}
+  #ov .btn.light{background:var(--paper);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -150,7 +162,7 @@ const POOL = [
 ];
 const CHOOSABLE = 4;
 
-const blank = () => ({ type:null, img:null, src:"", text:"" });
+const blank = () => ({ type:null, img:null, src:"", text:"", editing:false });
 const state = [
   ...FIXED.map(q => ({ q, fixed:true, ...blank() })),
   ...Array.from({length:CHOOSABLE}, () => ({ q:"", fixed:false, ...blank() }))
@@ -230,7 +242,7 @@ function renderChips(){
 function xBtn(i){
   const b = document.createElement("button");
   b.className = "x"; b.textContent = "×";
-  b.onclick = () => { Object.assign(state[i], blank()); render(); };
+  b.onclick = e => { e.stopPropagation(); Object.assign(state[i], blank()); render(); };
   return b;
 }
 function header(c){
@@ -241,6 +253,10 @@ function header(c){
   h.append(label);
   if (!c.q) h.onclick = () => poolEl.scrollIntoView({behavior:"smooth"});
   return h;
+}
+function confirmText(c){
+  if (!c.text.trim()) Object.assign(c, blank());
+  else { c.text = c.text.trim(); c.editing = false; }
 }
 
 function render(focusIdx){
@@ -254,22 +270,41 @@ function render(focusIdx){
       hint.textContent = "아래 목록에서 질문을 골라주세요";
       body.append(hint);
       body.onclick = () => poolEl.scrollIntoView({behavior:"smooth"});
+
     } else if (c.type === "img") {
       const im = document.createElement("img"); im.src = c.src;
       im.onclick = () => { target = i; file.click(); };
       body.append(im, xBtn(i));
-    } else if (c.type === "text") {
+
+    } else if (c.type === "text" && c.editing) {
+      // 쓰는 중: 확정 버튼만, × 없음
+      body.classList.add("editing");
       const ta = document.createElement("textarea");
-      ta.value = c.text; ta.placeholder = "여기에 쓰기";
-      ta.oninput = e => c.text = e.target.value;
-      body.append(ta, xBtn(i));
-      if (focusIdx === i) setTimeout(() => ta.focus(), 0);
+      ta.rows = 1; ta.value = c.text; ta.placeholder = "여기에 쓰기";
+      const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+      ta.oninput = e => { c.text = e.target.value; fit(); };
+      const ok = document.createElement("button");
+      ok.className = "ok"; ok.textContent = "확정";
+      ok.onclick = () => { confirmText(c); render(); };
+      body.append(ta, ok);
+      setTimeout(() => {
+        fit();
+        if (focusIdx === i) { ta.focus(); const n = ta.value.length; ta.setSelectionRange(n, n); }
+      }, 0);
+
+    } else if (c.type === "text") {
+      // 확정됨: 가운데 글 + ×, 글을 누르면 다시 수정
+      const d = document.createElement("div");
+      d.className = "txt"; d.textContent = c.text;
+      d.onclick = () => { c.editing = true; render(i); };
+      body.append(d, xBtn(i));
+
     } else {
       const p = document.createElement("div"); p.className = "pick";
       const b1 = document.createElement("button"); b1.textContent = "사진";
       b1.onclick = () => { target = i; file.click(); };
       const b2 = document.createElement("button"); b2.textContent = "글";
-      b2.onclick = () => { c.type = "text"; render(i); };
+      b2.onclick = () => { c.type = "text"; c.editing = true; render(i); };
       p.append(b1, b2); body.append(p);
     }
     cell.append(header(c), body); grid.append(cell);
@@ -296,7 +331,7 @@ file.onchange = async () => {
   if (!f || target < 0) return;
   try {
     const c = await loadImage(f);
-    Object.assign(state[target], { type:"img", img:c, src:c.toDataURL("image/jpeg",0.9), text:"" });
+    Object.assign(state[target], { type:"img", img:c, src:c.toDataURL("image/jpeg",0.9), text:"", editing:false });
     render();
   } catch(e) { alert("이 사진은 불러올 수 없어요. 다른 사진을 골라주세요."); }
 };
@@ -314,26 +349,23 @@ function cover(g,src,x,y,w,h){
   const r = Math.max(w/src.width, h/src.height), sw = w/r, sh = h/r;
   g.drawImage(src,(src.width-sw)/2,(src.height-sh)/2,sw,sh,x,y,w,h);
 }
-function wrapChars(g,text,maxW){
+// 띄어쓰기 단위로 줄바꿈, 한 단어가 너무 길면 글자 단위로
+function wrapText(g,text,maxW){
   const lines = [];
   text.split("\n").forEach(para => {
     let line = "";
-    for (const ch of para) {
-      if (g.measureText(line+ch).width > maxW && line) { lines.push(line); line = ch.trim() ? ch : ""; }
-      else line += ch;
-    }
+    para.split(" ").forEach(word => {
+      const next = line ? line + " " + word : word;
+      if (g.measureText(next).width <= maxW) { line = next; return; }
+      if (line) { lines.push(line); line = ""; }
+      if (g.measureText(word).width <= maxW) { line = word; return; }
+      for (const ch of word) {
+        if (g.measureText(line+ch).width > maxW && line) { lines.push(line); line = ch; }
+        else line += ch;
+      }
+    });
     lines.push(line);
   });
-  return lines;
-}
-function wrapWords(g,text,maxW){
-  const lines = []; let line = "";
-  text.split(" ").forEach(w => {
-    const next = line ? line + " " + w : w;
-    if (g.measureText(next).width > maxW && line) { lines.push(line); line = w; }
-    else line = next;
-  });
-  lines.push(line);
   return lines;
 }
 function fitFont(g,text,weight,size,min,maxW){
@@ -347,8 +379,8 @@ function drawQuestion(g,text,x,y,w,h){
   if (g.measureText(text).width <= maxW) { g.fillText(text, cx, cy); return; }
   for (let size = 25; size >= 16; size--) {
     g.font = `500 ${size}px ${FONT}`;
-    const lines = wrapWords(g, text, maxW);
-    if (lines.length <= 2 && lines.every(l => g.measureText(l).width <= maxW)) {
+    const lines = wrapText(g, text, maxW);
+    if (lines.length <= 2) {
       const lh = size * 1.3;
       lines.forEach((l,k) => g.fillText(l, cx, cy - (lines.length-1)*lh/2 + k*lh));
       return;
@@ -395,7 +427,7 @@ function makeImage(){
       let size=40, lines;
       for (; size>=16; size-=2) {
         g.font=`500 ${size}px ${FONT}`;
-        lines = wrapChars(g, c.text.trim(), cw-36);
+        lines = wrapText(g, c.text.trim(), cw-36);
         if (lines.length*size*1.4 <= bh-28) break;
       }
       const lh=size*1.4, start=by+bh/2-(lines.length-1)*lh/2;
@@ -417,6 +449,10 @@ function makeImage(){
 
 let blob = null;
 document.getElementById("save").onclick = async () => {
+  // 확정 안 한 글은 자동 확정
+  state.forEach(s => { if (s.type === "text" && s.editing) confirmText(s); });
+  render();
+
   const missing = state.filter(s => !s.q).length;
   if (missing && !confirm(`질문을 고르지 않은 칸이 ${missing}개 있어요. 그래도 저장할까요?`)) return;
   try {
