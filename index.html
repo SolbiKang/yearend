@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>2026 연말정산</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#f4f4f2;color:#111;
+    font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+  .wrap{max-width:520px;margin:0 auto;padding:16px 12px 110px}
+  .sheet{background:#fff;border-radius:16px;padding:18px 12px;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+  .title{width:100%;border:none;border-bottom:2px solid #222;text-align:center;
+    font-size:24px;font-weight:800;padding:4px;background:none;font-family:inherit}
+  .name{display:block;margin:10px auto 14px;width:80%;border:none;text-align:center;
+    font-size:16px;font-weight:700;background:none;font-family:inherit}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .cell{border:2px solid #222;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+  .q{width:100%;border:none;border-bottom:1.5px solid #222;background:#eee;
+    font-size:12px;font-weight:700;text-align:center;padding:6px 2px;font-family:inherit}
+  .body{position:relative;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:#fff}
+  .pick{display:flex;flex-direction:column;gap:6px}
+  .pick button{border:1px solid #ccc;background:#fafafa;border-radius:8px;font-size:12px;padding:6px 10px;color:#111}
+  .body img{width:100%;height:100%;object-fit:cover;display:block}
+  .body textarea{width:100%;height:100%;border:none;resize:none;font-size:16px;
+    padding:6px;text-align:center;font-family:inherit;outline:none}
+  .x{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:none;
+    background:rgba(0,0,0,.55);color:#fff;font-size:14px;line-height:24px;padding:0}
+  .bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;
+    padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(244,244,242,.95)}
+  .btn{width:100%;max-width:496px;border:none;border-radius:12px;background:#111;color:#fff;
+    font-size:16px;font-weight:700;padding:14px;text-align:center;text-decoration:none;display:block}
+  #ov{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;flex-direction:column;
+    align-items:center;justify-content:center;gap:12px;padding:20px}
+  #ov img{max-width:100%;max-height:68vh;border-radius:8px}
+  #ov p{color:#ddd;font-size:13px;margin:0}
+  #ov .row{width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px}
+  #ov .btn.light{background:#fff;color:#111}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="sheet">
+    <input class="title" id="title" value="2026 연말정산">
+    <input class="name" id="name" placeholder="이름 또는 @아이디">
+    <div class="grid" id="grid"></div>
+  </div>
+</div>
+
+<div class="bar"><button class="btn" id="save">이미지로 저장</button></div>
+
+<div id="ov">
+  <img id="out" alt="">
+  <p>이미지를 길게 눌러도 저장할 수 있어요</p>
+  <div class="row">
+    <button class="btn light" id="share">사진에 저장 / 공유</button>
+    <a class="btn light" id="dl" download="2026-연말정산.png">다운로드</a>
+    <button class="btn" id="close">닫고 계속 수정</button>
+  </div>
+</div>
+
+<input type="file" id="file" accept="image/*" hidden>
+
+<script>
+const QUESTIONS = [
+  "올해의 사진","올해의 순간","올해 가장 잘한 선택",
+  "올해의 음식","올해의 장소","올해의 노래",
+  "올해의 흑역사","올해 고마운 사람","내년의 나에게"
+];
+const state = QUESTIONS.map(q => ({ q, type:null, img:null, src:"", text:"" }));
+const grid = document.getElementById("grid");
+const file = document.getElementById("file");
+let target = -1;
+
+function xBtn(i){
+  const b = document.createElement("button");
+  b.className = "x"; b.textContent = "×";
+  b.onclick = () => { Object.assign(state[i], {type:null,img:null,src:"",text:""}); render(); };
+  return b;
+}
+
+function render(focusIdx){
+  grid.innerHTML = "";
+  state.forEach((c,i) => {
+    const cell = document.createElement("div"); cell.className = "cell";
+    const q = document.createElement("input"); q.className = "q"; q.value = c.q;
+    q.oninput = e => c.q = e.target.value;
+    const body = document.createElement("div"); body.className = "body";
+
+    if (c.type === "img") {
+      const im = document.createElement("img"); im.src = c.src;
+      im.onclick = () => { target = i; file.click(); };   // 탭하면 사진 교체
+      body.append(im, xBtn(i));
+    } else if (c.type === "text") {
+      const t = document.createElement("textarea");
+      t.value = c.text; t.placeholder = "여기에 쓰기";
+      t.oninput = e => c.text = e.target.value;
+      body.append(t, xBtn(i));
+      if (focusIdx === i) setTimeout(() => t.focus(), 0);
+    } else {
+      const p = document.createElement("div"); p.className = "pick";
+      const b1 = document.createElement("button"); b1.textContent = "📷 사진";
+      b1.onclick = () => { target = i; file.click(); };
+      const b2 = document.createElement("button"); b2.textContent = "✏️ 글";
+      b2.onclick = () => { c.type = "text"; render(i); };
+      p.append(b1, b2); body.append(p);
+    }
+    cell.append(q, body); grid.append(cell);
+  });
+}
+
+// 사진은 불러올 때 줄여서 보관 (폰 메모리 절약)
+function loadImage(f){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(f);
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.round(im.naturalWidth * s);
+      c.height = Math.round(im.naturalHeight * s);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c);
+    };
+    im.onerror = rej; im.src = url;
+  });
+}
+
+file.onchange = async () => {
+  const f = file.files[0]; file.value = "";
+  if (!f || target < 0) return;
+  try {
+    const c = await loadImage(f);
+    Object.assign(state[target], { type:"img", img:c, src:c.toDataURL("image/jpeg",0.9), text:"" });
+    render();
+  } catch(e) { alert("이 사진은 불러올 수 없어요. 다른 사진을 골라주세요."); }
+};
+
+/* ---------- 이미지 만들기 ---------- */
+const FONT = '-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+
+function rr(g,x,y,w,h,r){
+  g.beginPath(); g.moveTo(x+r,y);
+  g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r);
+  g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath();
+}
+function cover(g,src,x,y,w,h){
+  const r = Math.max(w/src.width, h/src.height);
+  const sw = w/r, sh = h/r;
+  g.drawImage(src,(src.width-sw)/2,(src.height-sh)/2,sw,sh,x,y,w,h);
+}
+function wrap(g,text,maxW){
+  const lines = [];
+  text.split("\n").forEach(para => {
+    let line = "";
+    for (const ch of para) {
+      if (g.measureText(line+ch).width > maxW && line) { lines.push(line); line = ch.trim() ? ch : ""; }
+      else line += ch;
+    }
+    lines.push(line);
+  });
+  return lines;
+}
+
+function makeImage(){
+  const W=1080, H=1350, cv=document.createElement("canvas");
+  cv.width=W; cv.height=H;
+  const g = cv.getContext("2d");
+  g.fillStyle="#fff"; g.fillRect(0,0,W,H);
+  g.fillStyle="#111"; g.textAlign="center"; g.textBaseline="middle";
+
+  const title = document.getElementById("title").value;
+  const name  = document.getElementById("name").value.trim();
+  g.font=`800 64px ${FONT}`; g.fillText(title, W/2, 100);
+  g.fillRect(140,150,W-280,4);
+  if (name) { g.font=`700 36px ${FONT}`; g.fillText(name, W/2, 205); }
+
+  const M=50, gap=20, top=250;
+  const cw=(W-2*M-2*gap)/3, ch=(H-top-50-2*gap)/3, hh=60;
+
+  state.forEach((c,i) => {
+    const x = M + (i%3)*(cw+gap), y = top + Math.floor(i/3)*(ch+gap);
+    g.save(); rr(g,x,y,cw,ch,18); g.clip();
+    g.fillStyle="#fff"; g.fillRect(x,y,cw,ch);
+    g.fillStyle="#eee"; g.fillRect(x,y,cw,hh);
+
+    // 질문 제목 (길면 글씨 줄이기)
+    let fs = 30; g.font=`700 ${fs}px ${FONT}`;
+    while (g.measureText(c.q).width > cw-24 && fs > 16) { fs--; g.font=`700 ${fs}px ${FONT}`; }
+    g.fillStyle="#111"; g.fillText(c.q, x+cw/2, y+hh/2+1);
+
+    const by = y+hh, bh = ch-hh;
+    if (c.type==="img" && c.img) cover(g,c.img,x,by,cw,bh);
+    else if (c.type==="text" && c.text.trim()) {
+      let size = 42, lines;
+      for (; size >= 16; size -= 2) {
+        g.font=`600 ${size}px ${FONT}`;
+        lines = wrap(g, c.text.trim(), cw-36);
+        if (lines.length*size*1.35 <= bh-28) break;
+      }
+      const lh = size*1.35, start = by + bh/2 - (lines.length-1)*lh/2;
+      g.fillStyle="#222";
+      lines.forEach((l,k) => g.fillText(l, x+cw/2, start+k*lh));
+    }
+    g.restore();
+
+    g.strokeStyle="#222"; g.lineWidth=5; rr(g,x,y,cw,ch,18); g.stroke();
+    g.lineWidth=3; g.beginPath(); g.moveTo(x,y+hh); g.lineTo(x+cw,y+hh); g.stroke();
+  });
+  return cv;
+}
+
+let blob = null;
+document.getElementById("save").onclick = () => {
+  makeImage().toBlob(b => {
+    blob = b;
+    const url = URL.createObjectURL(b);
+    document.getElementById("out").src = url;
+    document.getElementById("dl").href = url;
+    const f = new File([b], "2026-연말정산.png", {type:"image/png"});
+    const canShare = navigator.canShare && navigator.canShare({files:[f]});
+    document.getElementById("share").style.display = canShare ? "block" : "none";
+    document.getElementById("dl").style.display    = canShare ? "none"  : "block";
+    document.getElementById("ov").style.display = "flex";
+  }, "image/png");
+};
+document.getElementById("share").onclick = async () => {
+  try { await navigator.share({ files:[new File([blob],"2026-연말정산.png",{type:"image/png"})] }); } catch(e){}
+};
+document.getElementById("close").onclick = () => document.getElementById("ov").style.display = "none";
+
+render();
+</script>
+</body>
+</html>
