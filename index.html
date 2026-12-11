@@ -36,10 +36,10 @@
 
   .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
   .cell{border:1.5px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;background:var(--paper)}
-  .q{height:44px;display:flex;align-items:center;justify-content:center;
+  .q{height:52px;display:flex;align-items:center;justify-content:center;
     padding:4px 6px;background:var(--head);border-bottom:1.5px solid var(--line);
-    font-size:11.5px;font-weight:500;line-height:1.3;text-align:center;word-break:keep-all}
-  .q span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    font-size:11px;font-weight:500;line-height:1.25;text-align:center;word-break:keep-all}
+  .q span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .q.empty span{opacity:.5}
 
   .body{position:relative;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;overflow:hidden}
@@ -67,13 +67,15 @@
   .saved{display:flex;justify-content:center;align-items:center;gap:8px;margin:10px 0 0;font-size:12px;color:var(--rule)}
   .saved button{border:none;background:none;padding:0;font-size:12px;color:var(--rule);text-decoration:underline;opacity:.8}
 
+  /* 질문 칩 */
   .pool{margin-top:20px;scroll-margin-top:16px}
-  .pool-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 10px}
+  .pool-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 4px}
   .pool-head b{font-size:15px;font-weight:600}
   .pool-head span{font-size:13px;opacity:.6}
+  .group-title{margin:16px 4px 8px;font-size:13px;font-weight:600;color:var(--rule)}
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chip{border:1.5px solid var(--chip-line);background:var(--paper);border-radius:999px;
-    padding:8px 13px;font-size:14px;font-weight:500;line-height:1.25;word-break:keep-all;
+    padding:8px 13px;font-size:14px;font-weight:500;line-height:1.25;word-break:keep-all;text-align:left;
     transition:background .15s,border-color .15s,opacity .15s}
   .chip.on{background:var(--head);border-color:var(--rule)}
   .chip.on::before{content:"✓ "}
@@ -112,7 +114,7 @@
 
   <div class="pool" id="pool">
     <div class="pool-head"><b>질문 4개 고르기</b><span id="count">0 / 4</span></div>
-    <div class="chips" id="chips"></div>
+    <div id="chips"></div>
   </div>
 </div>
 
@@ -140,36 +142,58 @@ const FIXED = [
   "올해 가장 인상깊었던 사람은?",
   "올해 배운 것은?"
 ];
-/* ===== 고를 수 있는 질문 (아래 4칸) ===== */
-const POOL = [
-  "올해 내가 읽은 최고의 책은?",
-  "올해 가장 기억에 남는 문장은?",
-  "올해 간 최고의 맛집은?",
-  "올해 들었던 가장 기억에 남는 말은?",
-  "올해 가장 뿌듯했던 순간은?",
-  "올해 가장 마음에 드는 사진은?",
-  "올해 가장 많이 들은 노래는?",
-  "올해 가장 힘들었던 순간은?",
-  "올해 달성한 목표는?",
-  "올해 건강을 위해 한 것은?",
-  "올해 본 최고의 영화는?",
-  "올해 가장 감동받은 순간은?",
-  "올해 가장 아쉬웠던 소비는?",
-  "올해 가장 화난 순간은?",
-  "올해 들었던 최고의 칭찬은?",
-  "올해 환경을 지키기 위해 한 일은?",
-  "올해 가장 소중한 인연은?",
-  "올해 나를 위해 한 투자는?",
-  "올해 누군가를 축하한 일은?",
-  "올해 실패한 것은?",
-  "올해 가장 많이 걸은 날은?",
-  "올해 생일에 한 일은?",
-  "올해 끝낸 일은?",
-  "올해 가장 애착템은?",
-  "올해 나와 가장 가까웠던 사람은?",
-  "올해 무사히 보낸 나에게 한 마디",
-  "올해 나를 대표하는 짤은?"
+
+/* ===== 고를 수 있는 질문 (아래 4칸) — 묶음별 ===== */
+const POOL_GROUPS = [
+  { title: "올해의 순간", items: [
+    "2026년의 나를 세 가지 키워드",
+    "올해 나에게 가장 큰 영향을 준 경험",
+    "올해 새롭게 발견한 나의 모습",
+    "나의 생각이나 가치관이 달라진 계기",
+    "올해 내가 가장 잘했다고 생각하는 선택",
+    "스스로에게 가장 뿌듯했던 순간",
+    "올해 내가 가장 많이 성장했다고 느끼는 부분"
+  ]},
+  { title: "관계", items: [
+    "올해 가장 많은 시간을 함께 보낸 사람",
+    "올해 새롭게 알게 되어 반가웠던 사람",
+    "생각보다 가까워진 사람",
+    "올해 가장 고마웠던 사람",
+    "올해 가장 많이 웃게 해준 사람",
+    "올해 가장 기억에 남는 약속이나 만남",
+    "앞으로 더 자주 만나고 싶은 사람은 누구?"
+  ]},
+  { title: "일상과 취향", items: [
+    "올해 가장 자주 먹었던 음식",
+    "올해 새롭게 정착한 생활 습관",
+    "가장 좋아했던 계절과 그 이유",
+    "올해 가장 자주 들었던 노래",
+    "가장 인상 깊게 본 영화나 드라마",
+    "올해 조금 후회되는 소비",
+    "올해 가장 많이 검색한 것",
+    "나만 알고 싶은 나의 작은 행복 루틴"
+  ]},
+  { title: "기록", items: [
+    "올해 찍은 사진은 총 몇 장?",
+    "올해 찍은 사진 중 가장 마음에 드는 사진",
+    "올해 가장 많이 촬영한 대상",
+    "올해의 기억을 떠올리게 하는 물건",
+    "올해 가장 많이 사용한 이모지",
+    "올해의 검색 기록에서 발견한 나의 관심사",
+    "올해 가장 오래 통화한 기록",
+    "올해의 포토북을 만든다면 어떤 표지 사진"
+  ]},
+  { title: "2027년", items: [
+    "내년에 만들고 싶은 습관",
+    "예전에는 어려웠지만, 지금은 익숙해진 것",
+    "올해 아쉬웠던 일을 개선한다면?",
+    "내년에 더 배우고 싶은 분야나 일",
+    "내년에 이루고 싶은 목표",
+    "내년 목표를 이루기 위해 필요한 일",
+    "2027년의 나는 어떤 모습이었으면?"
+  ]}
 ];
+const POOL = POOL_GROUPS.flatMap(g => g.items);
 const CHOOSABLE = 4;
 
 const $ = id => document.getElementById(id);
@@ -341,14 +365,20 @@ function renderChips(){
   const full = chosen.size >= CHOOSABLE;
   $("count").textContent = `${chosen.size} / ${CHOOSABLE}`;
   chipsEl.innerHTML = "";
-  POOL.forEach(q => {
-    const b = document.createElement("button");
-    const on = chosen.has(q);
-    b.className = "chip" + (on ? " on" : "");
-    b.textContent = q.replace(/^올해\s*/, "");
-    b.disabled = full && !on;
-    b.onclick = () => toggle(q);
-    chipsEl.append(b);
+  POOL_GROUPS.forEach(group => {
+    const h = document.createElement("div");
+    h.className = "group-title"; h.textContent = group.title;
+    const box = document.createElement("div"); box.className = "chips";
+    group.items.forEach(q => {
+      const b = document.createElement("button");
+      const on = chosen.has(q);
+      b.className = "chip" + (on ? " on" : "");
+      b.textContent = q.replace(/^올해\s+/, "");   // "올해 "만 떼고 "올해의"는 그대로
+      b.disabled = full && !on;
+      b.onclick = () => toggle(q);
+      box.append(b);
+    });
+    chipsEl.append(h, box);
   });
 }
 
@@ -462,6 +492,7 @@ function cover(g,src,x,y,w,h){
   const r = Math.max(w/src.width, h/src.height), sw = w/r, sh = h/r;
   g.drawImage(src,(src.width-sw)/2,(src.height-sh)/2,sw,sh,x,y,w,h);
 }
+// 띄어쓰기 단위로 줄바꿈, 한 단어가 너무 길면 글자 단위로
 function wrapText(g,text,maxW){
   const lines = [];
   text.split("\n").forEach(para => {
@@ -484,21 +515,25 @@ function fitFont(g,text,weight,size,min,maxW){
   g.font = `${weight} ${size}px ${FONT}`;
   while (g.measureText(text).width > maxW && size > min) { size--; g.font = `${weight} ${size}px ${FONT}`; }
 }
+// 질문: 1~2줄 우선, 길면 3줄까지
 function drawQuestion(g,text,x,y,w,h){
   if (!text) return;
   const maxW = w - 28, cx = x + w/2, cy = y + h/2 + 1;
-  g.font = `500 26px ${FONT}`;
-  if (g.measureText(text).width <= maxW) { g.fillText(text, cx, cy); return; }
-  for (let size = 25; size >= 16; size--) {
+  const draw = (lines, size) => {
+    const lh = size * 1.3;
+    lines.forEach((l,k) => g.fillText(l, cx, cy - (lines.length-1)*lh/2 + k*lh));
+  };
+  for (let size = 26; size >= 18; size--) {
     g.font = `500 ${size}px ${FONT}`;
     const lines = wrapText(g, text, maxW);
-    if (lines.length <= 2) {
-      const lh = size * 1.3;
-      lines.forEach((l,k) => g.fillText(l, cx, cy - (lines.length-1)*lh/2 + k*lh));
-      return;
-    }
+    if (lines.length <= 2) return draw(lines, size);
   }
-  fitFont(g, text, 500, 16, 10, maxW); g.fillText(text, cx, cy);
+  for (let size = 20; size >= 14; size--) {
+    g.font = `500 ${size}px ${FONT}`;
+    const lines = wrapText(g, text, maxW);
+    if (lines.length <= 3) return draw(lines, size);
+  }
+  fitFont(g, text, 500, 14, 10, maxW); g.fillText(text, cx, cy);
 }
 
 function makeImage(){
